@@ -5,23 +5,30 @@ export const findByNameandType = async ({ name, type, createdById }) => {
         where: {
             name,
             type,
-            createdById
+            OR: [
+                { isGlobal: true },
+                { createdById }
+            ]
         }
     });
 }
 
-export const createCategory = async ({ name, type, createdById }) => {
+export const createCategory = async ({ name, type, createdById, isGlobal = false }) => {
     return prisma.category.create({
         data: {
             name,
             type,
-            createdById
+            createdById,
+            isGlobal
         }
     })
-
 }
 
 export const getAllCategories = async ({ userId, type, page = 1, limit = 10 }) => {
+    const pageNum = Number(page) || 1;
+    const limitNum = Number(limit) || 10;
+    const skip = (pageNum - 1) * limitNum;
+
     const where = {
         isDisabled: false,
 
@@ -31,7 +38,6 @@ export const getAllCategories = async ({ userId, type, page = 1, limit = 10 }) =
         ]
     };
 
-    const skip = (page - 1) * limit;
     if (type) {
         where.type = type;
     }
@@ -40,7 +46,7 @@ export const getAllCategories = async ({ userId, type, page = 1, limit = 10 }) =
         prisma.category.findMany({
             where,
             skip,
-            take: limit,
+            take: limitNum,
             orderBy: {
                 name: "asc"
             }
@@ -54,9 +60,8 @@ export const getAllCategories = async ({ userId, type, page = 1, limit = 10 }) =
     return {
         category,
         totalRecords
-    }
-
-}
+    };
+};
 
 export const getCategoryById = async ({ id, userId }) => {
     const category = await prisma.category.findUnique({
@@ -98,10 +103,34 @@ export const deleteCategoryById = async ({id, userId}) => {
     return category;
 }
 
+export const updateCategoryById = async ({ id, userId, name, type }) => {
+    const category = await prisma.category.findFirst({
+        where: {
+            id,
+            createdById: userId,
+            isDisabled: false
+        }
+    });
+
+    if (!category) {
+        throw new Error("Category not found or unauthorized");
+    }
+
+    const data = {};
+    if (name) data.name = name;
+    if (type) data.type = type;
+
+    return await prisma.category.update({
+        where: { id },
+        data
+    });
+};
+
 export default {
     findByNameandType,
     createCategory,
     getAllCategories,
     getCategoryById,
-    deleteCategoryById
-}
+    deleteCategoryById,
+    updateCategoryById
+};
